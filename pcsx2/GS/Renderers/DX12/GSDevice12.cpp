@@ -27,7 +27,12 @@
 #include <sstream>
 #include <limits>
 
-#ifdef ENABLE_OGL_DEBUG
+// WinPixEventRuntime only supports MSVC.
+#if defined(ENABLE_OGL_DEBUG) && defined(_MSC_VER)
+#define ENABLE_PIX_DEBUG
+#endif
+
+#ifdef ENABLE_PIX_DEBUG
 #define USE_PIX
 #include "WinPixEventRuntime/pix3.h"
 
@@ -1501,7 +1506,7 @@ void GSDevice12::EndPresent()
 	InvalidateCachedState();
 }
 
-#ifdef ENABLE_OGL_DEBUG
+#ifdef ENABLE_PIX_DEBUG
 static UINT Palette(float phase, const std::array<float, 3>& a, const std::array<float, 3>& b,
 	const std::array<float, 3>& c, const std::array<float, 3>& d)
 {
@@ -1517,7 +1522,7 @@ static UINT Palette(float phase, const std::array<float, 3>& a, const std::array
 
 void GSDevice12::PushDebugGroup(const char* fmt, ...)
 {
-#ifdef ENABLE_OGL_DEBUG
+#ifdef ENABLE_PIX_DEBUG
 	if (!GSConfig.UseDebugDevice)
 		return;
 
@@ -1535,7 +1540,7 @@ void GSDevice12::PushDebugGroup(const char* fmt, ...)
 
 void GSDevice12::PopDebugGroup()
 {
-#ifdef ENABLE_OGL_DEBUG
+#ifdef ENABLE_PIX_DEBUG
 	if (!GSConfig.UseDebugDevice)
 		return;
 
@@ -1547,7 +1552,7 @@ void GSDevice12::PopDebugGroup()
 
 void GSDevice12::InsertDebugMessage(DebugMessageCategory category, const char* fmt, ...)
 {
-#ifdef ENABLE_OGL_DEBUG
+#ifdef ENABLE_PIX_DEBUG
 	if (!GSConfig.UseDebugDevice)
 		return;
 

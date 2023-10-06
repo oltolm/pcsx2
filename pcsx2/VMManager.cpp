@@ -72,7 +72,6 @@
 #include <objbase.h>
 #include <timeapi.h>
 #include <powrprof.h>
-#include <wil/com.h>
 #include <dxgi.h>
 #endif
 
