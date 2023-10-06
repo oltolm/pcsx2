@@ -107,7 +107,12 @@ void InitNet()
 	rx_thread = std::thread(NetRxThread);
 
 #ifdef _WIN32
-	SetThreadPriority(rx_thread.native_handle(), THREAD_PRIORITY_HIGHEST);
+#if defined(__GLIBCXX__) && defined(__WINPTHREADS_VERSION)
+	// libstdc++ on winpthreads: native_handle() is a pthread_t, not a Win32 HANDLE. Needs proper testing.
+	SetThreadPriority(pthread_gethandle(rx_thread.native_handle()), THREAD_PRIORITY_HIGHEST);
+#else
+	SetThreadPriority(reinterpret_cast<HANDLE>(rx_thread.native_handle()), THREAD_PRIORITY_HIGHEST);
+#endif
 #elif defined(__POSIX__)
 	int policy = 0;
 	sched_param param;
