@@ -238,14 +238,14 @@ void cdvdSaveNVRAM()
 	}
 }
 
-static void cdvdReadNVM(u8* dst, int offset, int bytes)
+static void cdvdReadNVM(u8* dst, u32 offset, u32 bytes)
 {
-	int to_read = bytes;
-	if (static_cast<size_t>(offset + bytes) > sizeof(s_nvram)) [[unlikely]]
+	u32 to_read = bytes;
+	if (offset + bytes > sizeof(s_nvram)) [[unlikely]]
 	{
 		WARNING_LOG("CDVD: Out of bounds NVRAM read: offset={}, bytes={}", offset, bytes);
-		to_read = std::max(static_cast<int>(sizeof(s_nvram)) - offset, 0);
-		pxAssert((bytes - to_read) > 0);
+		to_read = (offset < sizeof(s_nvram)) ? static_cast<u32>(sizeof(s_nvram) - offset) : 0;
+		pxAssert(bytes > to_read);
 		std::memset(dst + to_read, 0, bytes - to_read);
 	}
 
@@ -253,13 +253,13 @@ static void cdvdReadNVM(u8* dst, int offset, int bytes)
 		std::memcpy(dst, &s_nvram[offset], to_read);
 }
 
-static void cdvdWriteNVM(const u8* src, int offset, int bytes)
+static void cdvdWriteNVM(const u8* src, u32 offset, u32 bytes)
 {
-	int to_write = bytes;
-	if (static_cast<size_t>(offset + bytes) > sizeof(s_nvram)) [[unlikely]]
+	u32 to_write = bytes;
+	if (offset + bytes > sizeof(s_nvram)) [[unlikely]]
 	{
 		WARNING_LOG("CDVD: Out of bounds NVRAM write: offset={}, bytes={}", offset, bytes);
-		to_write = std::max(static_cast<int>(sizeof(s_nvram)) - offset, 0);
+		to_write = (offset < sizeof(s_nvram)) ? static_cast<u32>(sizeof(s_nvram) - offset) : 0;
 	}
 
 	if (to_write > 0) [[likely]]

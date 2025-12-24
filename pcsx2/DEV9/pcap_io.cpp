@@ -178,7 +178,7 @@ bool PCAPAdapter::RecvPCAPPacket(NetPacket* pkt)
 		pxAssert(header->len == header->caplen);
 
 		memcpy(pkt->buffer, pkt_data, header->len);
-		pkt->size = static_cast<int>(header->len);
+		pkt->size = header->len;
 		return true;
 	}
 
@@ -434,14 +434,14 @@ void PCAPAdapter::HandleFrameCheckSequence(NetPacket* pkt)
 	{
 		// Minumum frame size is 60 + 4 byte FCS.
 		// Virtual NICs may omit this padding, so check we arn't increasing pkt size.
-		payloadSize = std::min(std::max(payloadSize, 60 - frame.headerLength), pkt->size);
+		payloadSize = std::min(std::max<unsigned>(payloadSize, 60 - frame.headerLength), pkt->size);
 
 		pkt->size = payloadSize + frame.headerLength;
 		return;
 	}
 
 	// Ethertype unknown, rely on checking for a FCS.
-	if (ValidateEtherFrame(pkt))
+	if (pkt->size >= 4 && ValidateEtherFrame(pkt))
 		pkt->size -= 4;
 }
 
@@ -449,7 +449,7 @@ bool PCAPAdapter::ValidateEtherFrame(NetPacket* pkt)
 {
 	u32 crc = 0xFFFFFFFF;
 
-	for (int i = 0; i < pkt->size; i++)
+	for (unsigned i = 0; i < pkt->size; i++)
 	{
 		// Neads unsigned value
 		crc = crc ^ static_cast<u8>(pkt->buffer[i]);
