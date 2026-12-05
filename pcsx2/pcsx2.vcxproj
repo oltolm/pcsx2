@@ -899,6 +899,8 @@
     <ClInclude Include="GS\GSTables.h" />
     <ClInclude Include="GS\Renderers\Common\GSTexture.h" />
     <ClInclude Include="GS\Renderers\DX11\GSTexture11.h" />
+    <ClInclude Include="GS\Renderers\DX11\lola_retro_reshade.h" />
+    <ClInclude Include="GS\Renderers\DX11\lola_retro_reshade_client.h" />
     <ClInclude Include="GS\Renderers\OpenGL\GSTextureOGL.h">
       <ExcludedFromBuild Condition="'$(Platform)'=='ARM64'">true</ExcludedFromBuild>
     </ClInclude>
