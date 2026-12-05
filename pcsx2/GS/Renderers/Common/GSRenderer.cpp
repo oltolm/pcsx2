@@ -26,9 +26,15 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <deque>
 #include <thread>
 #include <mutex>
+
+#ifdef _WIN32
+#include "GS/Renderers/DX11/GSTexture11.h"
+#include "GS/Renderers/DX11/lola_retro_reshade_client.h"
+#endif
 
 static void DumpGSPrivRegs(const GSPrivRegSet& r, const std::string& filename);
 
@@ -42,6 +48,13 @@ static std::deque<std::thread> s_screenshot_threads;
 static std::mutex s_screenshot_threads_mutex;
 
 std::unique_ptr<GSRenderer> g_gs_renderer;
+
+#ifdef _WIN32
+// Optional source for the Lola Retro ReShade add-on. Does nothing when the add-on is not loaded.
+static LolaRetroReShadeClient s_lola_retro_client;
+static u64 s_lola_retro_frame_index = 0;
+static u32 s_lola_retro_field = 0;
+#endif
 
 // Since we read this on the EE thread, we can't put it in the renderer, because
 // we might be switching while the other thread reads it.
@@ -72,6 +85,10 @@ void GSRenderer::Reset(bool hardware_reset)
 
 void GSRenderer::Destroy()
 {
+#ifdef _WIN32
+	LolaRetroReShadeClientClear(&s_lola_retro_client);
+#endif
+
 	GSCapture::EndCapture();
 }
 
@@ -308,6 +325,56 @@ static float GetCurrentAspectRatioFloat(bool is_progressive)
 			return 10.0f / 7.0f;
 	}
 }
+
+#ifdef _WIN32
+static void PublishLolaRetroFrame(GSRenderer& renderer, GSTexture* current, const GSVector4i& src_rect)
+{
+	if (!current || g_gs_device->GetRenderAPI() != RenderAPI::D3D11)
+	{
+		LolaRetroReShadeClientClear(&s_lola_retro_client);
+		return;
+	}
+
+	const GSVector2i size = current->GetSize();
+	const int left = std::clamp(src_rect.left, 0, size.x);
+	const int top = std::clamp(src_rect.top, 0, size.y);
+	const int right = std::clamp(src_rect.right, left, size.x);
+	const int bottom = std::clamp(src_rect.bottom, top, size.y);
+	const GSVector2i signal = renderer.PCRTCDisplays.GetResolution();
+	if (right == left || bottom == top || signal.x <= 0 || signal.y <= 0)
+	{
+		LolaRetroReShadeClientClear(&s_lola_retro_client);
+		return;
+	}
+
+	LolaRetroReShadeFrameV1 frame = {};
+	frame.struct_size = sizeof(frame);
+	frame.abi_version = LOLA_RETRO_RESHADE_ABI_VERSION;
+	frame.frame_index = s_lola_retro_frame_index++;
+	frame.graphics_api = LOLA_RETRO_RESHADE_API_D3D11;
+	frame.flags = LOLA_RETRO_RESHADE_FRAME_TOP_LEFT;
+	if (renderer.isReallyInterlaced())
+	{
+		frame.flags |= LOLA_RETRO_RESHADE_FRAME_INTERLACED;
+		if (s_lola_retro_field & 1)
+			frame.flags |= LOLA_RETRO_RESHADE_FRAME_BOTTOM_FIELD;
+	}
+	frame.resource_view = reinterpret_cast<uintptr_t>(static_cast<ID3D11ShaderResourceView*>(*static_cast<GSTexture11*>(current)));
+	frame.texture_width = static_cast<uint32_t>(size.x);
+	frame.texture_height = static_cast<uint32_t>(size.y);
+	frame.source_x = static_cast<uint32_t>(left);
+	frame.source_y = static_cast<uint32_t>(top);
+	frame.source_width = static_cast<uint32_t>(right - left);
+	frame.source_height = static_cast<uint32_t>(bottom - top);
+	frame.signal_width = static_cast<uint32_t>(signal.x);
+	frame.signal_height = static_cast<uint32_t>(signal.y);
+	frame.frame_rate_numerator = static_cast<uint32_t>(std::lround(renderer.GetTvRefreshRate() * 1000.0f));
+	frame.frame_rate_denominator = 1000;
+	frame.pixel_aspect_ratio = GetCurrentAspectRatioFloat(renderer.GetVideoMode() == GSVideoMode::SDTV_480P) *
+	                           static_cast<float>(signal.y) / static_cast<float>(signal.x);
+	LolaRetroReShadeClientPublish(&s_lola_retro_client, &frame);
+}
+#endif
 
 static GSVector4 CalculateDrawDstRect(s32 window_width, s32 window_height, const GSVector4i& src_rect, const GSVector2i& src_size, GSDisplayAlignment alignment, bool flip_y, bool is_progressive)
 {
@@ -691,6 +758,12 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 			}
 		}
 
+#ifdef _WIN32
+		// Before CAS and the display scaling, which belong to the emulator's own output path.
+		s_lola_retro_field = field;
+		PublishLolaRetroFrame(*this, (current && !blank_frame) ? current : nullptr, src_rect);
+#endif
+
 		if (BeginPresentFrame(false))
 		{
 			if (current && !blank_frame)
@@ -999,6 +1072,9 @@ void GSRenderer::PresentCurrentFrame()
 			src_rect, current->GetSize(), s_display_alignment, g_gs_device->UsesLowerLeftOrigin(),
 			GetVideoMode() == GSVideoMode::SDTV_480P);
 		s_last_draw_rect = draw_rect;
+#ifdef _WIN32
+		PublishLolaRetroFrame(*this, current, src_rect);
+#endif
 		const bool refresh_blur = !m_background_blurred;
 		const float blur_scale = FullscreenUI::GetBackgroundBlurScale();
 		m_background_blurred = blur_scale > 0.0f && g_gs_device->GaussianBlur(current, src_uv, draw_rect, blur_scale, refresh_blur);
