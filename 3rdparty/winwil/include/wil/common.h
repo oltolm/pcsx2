@@ -128,6 +128,7 @@ using __wchar_t = wchar_t;
 #endif
 extern "C"
 {
+#if 0
     inline void WriteRelease(long* p, long v)
     {
         __atomic_store_n(p, v, __ATOMIC_RELEASE);
@@ -136,6 +137,7 @@ extern "C"
     {
         return __atomic_load_n(p, __ATOMIC_ACQUIRE);
     }
+#endif
     inline long InterlockedIncrementNoFence(volatile long* ptr)
     {
         return __atomic_add_fetch(ptr, 1, __ATOMIC_RELAXED);
