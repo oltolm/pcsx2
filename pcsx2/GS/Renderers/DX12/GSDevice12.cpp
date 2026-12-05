@@ -146,7 +146,7 @@ HRESULT GSDevice12::CheckFeatureSupport(D3D12_FEATURE feature, void* data, UINT 
 {
 	// Avoid the CheckFeatureSupport deprecation warning on newer runtimes.
 	if (m_device16)
-		return m_device16->CheckFeatureSupport1(feature, data, size, D3D12_SDK_VERSION);
+		return m_device16->CheckFeatureSupport(feature, data, size/*, D3D12_SDK_VERSION*/);
 
 	// Use the old API if Device16 isn't available.
 	return m_device->CheckFeatureSupport(feature, data, size);
@@ -353,7 +353,7 @@ bool GSDevice12::CreateDevice(u32& vendor_id)
 	}
 
 	// CheckFeatureSupport1 is optional.
-	m_device16 = m_device.try_query<ID3D12Device16>();
+	m_device16 = m_device.try_query<ID3D12Device10>();
 
 	if (!m_adapter)
 	{
