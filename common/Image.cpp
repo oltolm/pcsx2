@@ -8,6 +8,7 @@
 #include "ScopedGuard.h"
 #include "StringUtil.h"
 
+#include <cmath>
 #include <common/FastJmp.h>
 #include <jpeglib.h>
 #include <png.h>
